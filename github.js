@@ -33,6 +33,13 @@ export function github({ token, owner, repo, sha = null }) {
       if (doc?.app !== 'hub' || !doc.docs || typeof doc.docs !== 'object') throw new SyncError('damaged');
       sha = f.sha; return doc;
     },
+    /** Asks the reminder job to send one test to this phone. */
+    async ping(id) {
+      const l = await call('/contents/'); if (!l.ok) throw new SyncError('offline');
+      const f = JSON.parse(l.body).find(x => x.name === 'ping.json');
+      const r = await call('/contents/ping.json', { method: 'PUT', body: JSON.stringify({ message: 'Send a test reminder', content: b64(JSON.stringify({ id, at: Date.now() }) + '\n'), ...(f ? { sha: f.sha } : {}) }) });
+      if (!r.ok) throw new SyncError('offline');
+    },
     /** Saves, unless another phone saved first: then answers false, and the caller reads again and puts its changes on top. */
     async write(text) {
       const r = await call(`/contents/${FILE}`, { method: 'PUT', body: JSON.stringify({ message: 'Hub update', content: b64(text), ...(sha ? { sha } : {}) }) });

@@ -460,22 +460,42 @@ const setupKey=why=>setup('Welcome to your hub',!standalone()&&/iPhone|iPad/.tes
 const people=()=>by('settings','people');
 const names=()=>{const p=people();if(p){PPL.m1=p.m1||'Person 1';PPL.m2=p.m2||'Person 2'}};
 const setupWho=()=>{names();const p=people();setup(p?'Who is using this phone?':'Who is this hub for?',p?'New entries on this phone start with your name.':'These names appear on plans, goals and entries.',p?`<div class="chips">${['m1','m2'].map(k=>`<button data-a="iam" data-x="${k}">${h(PPL[k])}</button>`).join('')}</div>`:`<form id="setnames" class="card" style="display:grid;gap:14px"><label for="s-m1"><span>Your name</span><input id="s-m1" autocomplete="off"></label><label for="s-m2"><span>Your partner’s name</span><input id="s-m2" autocomplete="off"></label><p class="err" role="alert"></p><button class="btn">Open the hub</button></form>`)};
-const enter=()=>{if(!people()||!HUB.info.me)return setupWho();names();me=HUB.info.me;document.body.classList.remove('setup');live=true;route();showState()};
+const enter=()=>{if(!people()||!HUB.info.me)return setupWho();names();me=HUB.info.me;document.body.classList.remove('setup');live=true;route();showState();pushCheck()};
 main.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='setkey'&&f.id!=='setnames')return;e.preventDefault();e.stopPropagation();const b=$('button',f),err=$('.err',f);
  if(f.id==='setnames'){const a=$('#s-m1').value.trim(),c=$('#s-m2').value.trim();if(!a||!c){err.textContent='Fill in both names.';return}await write('settings/people','set',{m1:a,m2:c});HUB.info.me='m1';return enter()}
  const k=$('#s-key').value.trim();if(!k){err.textContent='Paste the key first.';return}b.disabled=true;err.textContent='Connecting.';const r=await HUB.connect(k);if(r==='ok')return enter();if(f.isConnected){b.disabled=false;err.textContent=WHY[r]||WHY.offline}});
 Object.assign(A,{
  iam(x){HUB.info.me=x;enter()},
- phone(){if(!live)return;sheet('This phone',`<p id="ph-state">${sayState()}</p>${field({k:'me',l:'Who uses this phone',t:'seg',o:[['m1',PPL.m1],['m2',PPL.m2]]},me)}<div class="two">${field({k:'n1',l:'First name'},PPL.m1)}${field({k:'n2',l:'Second name'},PPL.m2)}</div>${field({k:'key',l:'Replace the household key',hint:'Only if it has expired. It stays on this phone.'},'')}<p class="mut">Backups are in Money, under Options.</p>`,'Save',async()=>{const f=formVals(),a=f.n1.trim(),c=f.n2.trim(),k=f.key.trim();if(!a||!c)return'Fill in both names.';if(k){say('Connecting.');const r=await HUB.connect(k);if(r!=='ok')return WHY[r]||WHY.offline}
-  const p=people();if(p.m1!==a||p.m2!==c)await write('settings/people','update',{m1:a,m2:c});me=HUB.info.me=f.me;names();showState()});const i=$('#f-key');i.type='password';HUB.sync()},
+ phone(){if(!live)return;sheet('This phone',`<p id="ph-state">${sayState()}</p>${field({k:'me',l:'Who uses this phone',t:'seg',o:[['m1',PPL.m1],['m2',PPL.m2]]},me)}<div class="two">${field({k:'n1',l:'First name'},PPL.m1)}${field({k:'n2',l:'Second name'},PPL.m2)}</div>${field({k:'key',l:'Replace the household key',hint:'Only if it has expired. It stays on this phone.'},'')}<fieldset><legend>Morning reminder</legend><div id="ph-push"></div></fieldset><p class="mut">Backups are in Money, under Options.</p>`,'Save',async()=>{const f=formVals(),a=f.n1.trim(),c=f.n2.trim(),k=f.key.trim();if(!a||!c)return'Fill in both names.';if(k){say('Connecting.');const r=await HUB.connect(k);if(r!=='ok')return WHY[r]||WHY.offline}
+  const p=people();if(p.m1!==a||p.m2!==c)await write('settings/people','update',{m1:a,m2:c});me=HUB.info.me=f.me;names();showState();pushCheck()});const i=$('#f-key');i.type='password';pushUi();HUB.sync()},
+ async pushon(){await pushOn();pushUi()},
+ async pushoff(){try{const s=await pushSub();await s?.unsubscribe()}catch{}if(PHN[pid()])await quiet('push/'+pid(),'delete');pushUi('Reminders are off on this phone.')},
+ async pushtest(){pushUi('Asking GitHub to send one.');try{await HUB.ping(pid());pushUi('On its way. It can take a minute or two. Close the app to see it arrive.')}catch{pushUi('That did not work. Check your connection and try again.')}},
  update(){location.reload()}});
+/* ---------- the morning reminder: this phone's push address goes into the private data, and a job there sends to it ---------- */
+let PHN={};const pid=()=>{let i=localStorage.getItem('hub.phone');if(!i){i=newId('push');localStorage.setItem('hub.phone',i)}return i};
+const canPush=()=>'PushManager'in window&&'Notification'in window&&!!navigator.serviceWorker;
+const pushSub=async()=>(await navigator.serviceWorker.ready).pushManager.getSubscription();
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function pushUi(msg){const el=$('#ph-push');if(!el)return;const on=PHN[pid()]&&canPush()&&Notification.permission==='granted',b=(a,t,q='q')=>`<button type="button" class="btn ${q}" data-a="${a}">${t}</button>`;
+ el.innerHTML=!canPush()?`<p class="mut">${/iPhone|iPad/.test(navigator.userAgent)&&!standalone()?'Open the hub from its Home Screen icon to turn this on.':'This phone cannot receive reminders. An iPhone needs iOS 16.4 or later.'}</p>`:Notification.permission==='denied'?'<p class="mut">Notifications are blocked for the hub. Allow them in your phone’s Settings, under Notifications.</p>':`<p class="mut" role="status">${msg||(on?'On for this phone, each morning at 6:30.':'At 6:30, your plans, to-dos and bills for today and tomorrow. Nothing is sent on a day with nothing due, and amounts are never shown.')}</p><div class="acts">${on?b('pushtest','Send a test')+b('pushoff','Turn off'):b('pushon','Turn on')}</div>`}
+async function pushSave(){const k=PHN.key,raw=Uint8Array.from(atob(k.pub.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),pm=(await navigator.serviceWorker.ready).pushManager;let s=await pm.getSubscription();
+ if(s&&s.options?.applicationServerKey&&b64u(s.options.applicationServerKey)!==k.pub){await s.unsubscribe();s=null}
+ s??=await pm.subscribe({userVisibleOnly:true,applicationServerKey:raw});const j=s.toJSON(),d={who:me,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},o=PHN[pid()];
+ if(!o||Object.keys(d).some(x=>o[x]!==d[x]))await write('push/'+pid(),'set',d)}
+async function pushOn(){try{if(await Notification.requestPermission()!=='granted')return;pushUi('Turning on.');
+  if(!PHN.key){await HUB.sync();if(HUB.state()!=='ok'&&!PHN.key)return toast('Connect to the internet first, then turn it on.')}
+  if(!PHN.key){const g=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']),j=await crypto.subtle.exportKey('jwk',g.privateKey);await write('push/key','set',{pub:b64u(await crypto.subtle.exportKey('raw',g.publicKey)),x:j.x,y:j.y,d:j.d})}
+  await pushSave();HUB.sync();toast('Reminders are on for this phone.')}catch(e){console.error(e);toast('That did not work. Check your connection and try again.')}}
+/* Phones sometimes change their push address, or the person using them changes, so look again each time the hub opens. */
+const pushCheck=()=>{if(live&&canPush()&&Notification.permission==='granted'&&PHN.key&&PHN[pid()])pushSave().catch(()=>{})};
 /* a new version installs itself in the background. It is used at once if nothing is going on, else after a tap on Update */
 let fresh=false,touched=false;const idle=()=>!dlg.open&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
 const newer=()=>{if(!fresh)return;if(!touched&&idle())location.reload();else $('#update').hidden=false};
 function keepUpdated(){const sw=navigator.serviceWorker;if(!sw)return;let had=!!sw.controller;addEventListener('pointerdown',()=>{touched=true},{once:true,capture:true});
  sw.addEventListener('controllerchange',()=>{if(!had){had=true;return}fresh=true;newer()});
  sw.register('sw.js',{updateViaCache:'none'}).then(r=>document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(fresh&&idle())location.reload();else r.update().catch(()=>{})})).catch(()=>{})}
-function boot(){HUB.info.onState(showState);HUB.begin();dl=HUB.files;db=HUB.db;let first=COLL.length;
+function boot(){HUB.info.onState(showState);HUB.begin();dl=HUB.files;db=HUB.db;let seen=false;db.collection('push').onSnapshot(q=>{PHN=Object.fromEntries(q.docs.map(x=>[x.id,x.data()]));if(!seen&&live&&PHN.key){seen=true;pushCheck()}});let first=COLL.length;
  for(const c of COLL)db.collection(c).onSnapshot(q=>{S[c]=q.docs.map(x=>norm(c,{...x.data(),id:x.id}));ix=null;if(c==='settings')names();if(live)soonDraw();if(first&&!--first)HUB.info.ready?enter():setupKey()});
  keepUpdated()}
 boot();

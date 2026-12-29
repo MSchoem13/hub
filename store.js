@@ -87,6 +87,7 @@ export async function connect(token) {
   if (state === 'key' || state === 'access' || (state !== 'ok' && !D.met)) { const s = state; [gh, D.token] = was; return s; }
   D.token = token; keep(); return 'ok';
 }
+export const ping = id => gh ? gh.ping(id) : Promise.reject(new Error('offline'));
 const owner = () => location.hostname.split('.')[0];
 const open = token => github({ token, owner: owner(), repo: REPO, sha: D.sha });
 export const info = { get me() { return D.me; }, set me(v) { D.me = v; keep(); }, get ready() { return D.met && !!D.token; }, get key() { return !!D.token; }, get waiting() { return D.ops.length; }, get localOk() { return localOk; }, repo: () => `${owner()}/${REPO}`, onState: f => states.add(f) };
