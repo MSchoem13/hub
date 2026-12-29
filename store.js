@@ -74,6 +74,7 @@ export async function sync() {
       if (await g.write(pack(next, rev))) { wrote = Date.now(); const last = sent.at(-1)?.n ?? 0; D.base = next; D.rev = rev; D.sha = g.sha; D.ops = D.ops.filter(o => o.n > last); keep(); break; }
       await new Promise(r => setTimeout(r, 200 + Math.random() * 600));
     }
+    if (g === gh) await sendPhotos(g);
     retry = 2000; if (g === gh) mark('ok');
   } catch (e) { if (g === gh) { retry = Math.min(retry * 2, 120000); mark(e.kind || 'offline'); } if (!e.kind) console.error(e); }
   busy = false;
@@ -87,12 +88,24 @@ export async function connect(token) {
   if (state === 'key' || state === 'access' || (state !== 'ok' && !D.met)) { const s = state; [gh, D.token] = was; return s; }
   D.token = token; keep(); return 'ok';
 }
+/* Slip photos wait in the phone's own database until they have been sent, so one can be taken with no signal. */
+const box = (mode, f) => new Promise((ok, no) => { const o = indexedDB.open('hub.photos', 1); o.onupgradeneeded = () => o.result.createObjectStore('q'); o.onerror = () => no(o.error); o.onsuccess = () => { const d = o.result, t = d.transaction('q', mode), r = f(t.objectStore('q')); t.oncomplete = () => { d.close(); ok(r.result); }; t.onerror = t.onabort = () => { d.close(); no(t.error); }; }; });
+let photosLeft = 0;
+const countPhotos = async () => { try { photosLeft = await box('readonly', q => q.count()); } catch {} states.forEach(f => f()); };
+export const photos = {
+  async add(name, data) { await box('readwrite', q => q.put(data, name)); await countPhotos(); },
+  /** As a picture address: from this phone if it has not been sent yet, else from the private repository. */
+  async see(name) { const d = await box('readonly', q => q.get(name)).catch(() => null); if (d) return 'data:image/jpeg;base64,' + d; if (!gh) throw new Error('offline'); return URL.createObjectURL(new Blob([await gh.getPhoto(name)], { type: 'image/jpeg' })); },
+};
+async function sendPhotos(g) {
+  for (const name of await box('readonly', q => q.getAllKeys()).catch(() => [])) { const d = await box('readonly', q => q.get(name)); if (d) await g.putPhoto(name, d); await box('readwrite', q => q.delete(name)); await countPhotos(); }
+}
 export const ping = id => gh ? gh.ping(id) : Promise.reject(new Error('offline'));
 const owner = () => location.hostname.split('.')[0];
 const open = token => github({ token, owner: owner(), repo: REPO, sha: D.sha });
-export const info = { get me() { return D.me; }, set me(v) { D.me = v; keep(); }, get ready() { return D.met && !!D.token; }, get key() { return !!D.token; }, get waiting() { return D.ops.length; }, get localOk() { return localOk; }, repo: () => `${owner()}/${REPO}`, onState: f => states.add(f) };
+export const info = { get me() { return D.me; }, set me(v) { D.me = v; keep(); }, get ready() { return D.met && !!D.token; }, get key() { return !!D.token; }, get waiting() { return D.ops.length + photosLeft; }, get localOk() { return localOk; }, repo: () => `${owner()}/${REPO}`, onState: f => states.add(f) };
 export function begin() {
-  load(); if (D.token) { gh = open(D.token); state = 'wait'; sync(); }
+  load(); countPhotos(); if (D.token) { gh = open(D.token); state = 'wait'; sync(); }
   addEventListener('online', () => { retry = 2000; sync(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden || D.ops.length) { retry = 2000; sync(); } });
   setInterval(() => { if (!document.hidden && gh && state !== 'key' && state !== 'access') sync(); }, 45000);

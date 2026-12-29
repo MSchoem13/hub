@@ -8,7 +8,7 @@ export function github({ token, owner, repo, sha = null }) {
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
     try {
       const r = await fetch(base + path, { ...init, signal: stop.signal, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' } });
-      const body = await r.text();
+      const body = init.blob && r.ok ? await r.blob() : await r.text();
       if (r.status === 401) throw new SyncError('key');
       if (r.status === 403 || r.status === 429) throw new SyncError(r.headers.get('x-ratelimit-remaining') === '0' || r.status === 429 ? 'busy' : 'access');
       return { status: r.status, ok: r.ok, body };
@@ -33,6 +33,12 @@ export function github({ token, owner, repo, sha = null }) {
       if (doc?.app !== 'hub' || !doc.docs || typeof doc.docs !== 'object') throw new SyncError('damaged');
       sha = f.sha; return doc;
     },
+    /** A slip photo. One that is already there is left as it is. */
+    async putPhoto(name, data) {
+      const r = await call(`/contents/slips/${name}`, { method: 'PUT', body: JSON.stringify({ message: 'Slip photo', content: data }) });
+      if (!r.ok && r.status !== 422) throw new SyncError('offline');
+    },
+    async getPhoto(name) { const r = await call(`/contents/slips/${name}`, { blob: true }, 'application/vnd.github.raw+json'); if (!r.ok) throw new SyncError('offline'); return r.body; },
     /** Asks the reminder job to send one test to this phone. */
     async ping(id) {
       const l = await call('/contents/'); if (!l.ok) throw new SyncError('offline');
