@@ -139,6 +139,7 @@ dialog.quick2 .shots,.shots{display:flex;flex-wrap:wrap;gap:10px}.shots figure{m
 .pickone{display:flex;gap:10px;align-items:center;min-height:44px}.pickone input{width:22px;height:22px;flex:none;accent-color:var(--act)}
 .it[hidden]{display:none}
 .split{display:grid;gap:8px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--sun) 24%,var(--card))}.split div{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.meal .rb{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:flex-end}.steps{margin:0;padding-inline-start:22px;display:grid;gap:8px}.ing{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}.ing.pick2{grid-template-columns:30px minmax(0,1fr) auto;align-items:center;min-height:44px}.ing b{text-align:end}
 dialog.wide{width:min(860px,calc(100% - 24px))}.imp{display:grid;grid-template-columns:26px minmax(0,1fr) auto minmax(0,220px);gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.imp small{display:block}.imp b{overflow-wrap:anywhere;font-weight:600}input[type=checkbox]{width:24px!important;min-height:24px!important;accent-color:var(--save)}input[type=range]{border:0!important;padding:0!important;background:none!important;accent-color:var(--tang)}
 .gate{max-width:34em;padding:60px clamp(16px,3vw,40px);display:grid;gap:14px}
 #stale{background:var(--sun);color:var(--dk);padding:10px clamp(16px,3vw,40px);font-weight:600}

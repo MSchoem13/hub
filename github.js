@@ -35,10 +35,10 @@ export function github({ token, owner, repo, sha = null }) {
     },
     /** A slip photo. One that is already there is left as it is. */
     async putPhoto(name, data) {
-      const r = await call(`/contents/slips/${name}`, { method: 'PUT', body: JSON.stringify({ message: 'Slip photo', content: data }) });
+      const r = await call(`/contents/${name.includes('/') ? '' : 'slips/'}${name}`, { method: 'PUT', body: JSON.stringify({ message: 'Slip photo', content: data }) });
       if (!r.ok && r.status !== 422) throw new SyncError('offline');
     },
-    async getPhoto(name) { const r = await call(`/contents/slips/${name}`, { blob: true }, 'application/vnd.github.raw+json'); if (!r.ok) throw new SyncError('offline'); return r.body; },
+    async getPhoto(name) { const r = await call(`/contents/${name.includes('/') ? '' : 'slips/'}${name}`, { blob: true }, 'application/vnd.github.raw+json'); if (!r.ok) throw new SyncError('offline'); return r.body; },
     /** Asks the reminder job to send one test to this phone. */
     async ping(id) {
       const l = await call('/contents/'); if (!l.ok) throw new SyncError('offline');
