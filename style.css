@@ -48,7 +48,7 @@ main{padding-bottom:80px}
 .tile span{font-weight:700;font-size:15px}.tile b{font:400 clamp(20px,2.1vw,27px)/1.12 var(--disp);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.tile small{font-size:14px;font-weight:600}
 .tile svg{position:absolute;right:-10px;top:-10px;width:92px;height:92px}
 .tile.a{background:var(--tang)}.tile.b{background:var(--sun)}.tile.c{background:var(--pink)}.tile.d{background:var(--sky)}
-.yearc{background:var(--teal);color:#fff;border-radius:28px;padding:26px 28px 24px;margin-bottom:20px;box-shadow:var(--sh)}
+.cols+.yearc{margin-top:20px}.yearc{background:var(--teal);color:#fff;border-radius:28px;padding:26px 28px 24px;margin-bottom:20px;box-shadow:var(--sh)}
 .yearc header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between;margin-bottom:20px}.yearc h2{font-size:30px}
 .year{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px 24px;align-items:start}
 .year button{display:block;padding:8px;margin:-8px;border-radius:12px}.year button:hover{background:#ffffff1a}
@@ -168,7 +168,7 @@ section,#mb-entries,#hb-meals,#mb-bills{padding:16px 16px 18px;border-radius:22p
 .figs{gap:8px}.figs>div{padding:12px}.figs span{font-size:13px;line-height:1.25;display:block}
 .keys{grid-template-columns:repeat(2,minmax(0,1fr))}.pan{padding:20px 18px}.ln{grid-template-columns:minmax(0,1fr) 100px 92px}.ln .pg{grid-column:1/-1;grid-row:2}.fil{grid-template-columns:1fr 1fr}.fil>:first-child{grid-column:1/-1}.imp{grid-template-columns:26px minmax(0,1fr) auto}.imp select{grid-column:2/-1}.chart span{height:150px}.chart small{font-size:0}.chart small::first-letter{font-size:13px}
 dialog{margin:auto 0 0;width:100%!important;max-width:100%;border-radius:28px 28px 0 0;max-height:92dvh}.acts{padding-bottom:calc(4px + var(--sab))}}
-@media(max-width:480px){.year{grid-template-columns:repeat(3,minmax(0,1fr))}.top .sl{display:none}}
+@media(max-width:480px){.t-home{width:100%;gap:0;padding:6px 5px}.t-home button{flex:1 1 auto;padding:0 6px;font-size:14px}.year{grid-template-columns:repeat(3,minmax(0,1fr))}.top .sl{display:none}}
 /* ---------- phone: one-thumb adding ---------- */
 .fab{display:none}#toast button{white-space:nowrap}
 a,button,label,select,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
