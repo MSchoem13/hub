@@ -32,10 +32,10 @@ const S=Object.fromEntries(COLL.map(c=>[c,[]]));
 const loaded=new Set();
 let db=null,me='m1',dl=null,live=false;
 const start=today()<'2027-01-01'?'2027-01':today().slice(0,7);
-const ui={view:'today',calM:start,M:null,yMode:'plan',fr:'',fm:'',extra:0,wk:null,home:'todo',money:'month',who:'all',txq:''};
+const ui={view:'today',calM:start,M:null,yMode:'plan',fr:'',fm:'',extra:0,wk:null,home:'todo',money:'month',who:'all',txq:'',plan:'month',day:start};
 const mon=s=>addD(s,-((D(s).getDay()+6)%7));ui.wk=mon(today());
-try{const o=JSON.parse(localStorage.getItem('hub-ui')||'{}');for(const k of['home','money','who'])if(typeof o[k]==='string')ui[k]=o[k]}catch{}
-const keep=()=>{try{localStorage.setItem('hub-ui',JSON.stringify({home:ui.home,money:ui.money,who:ui.who}))}catch{}};
+try{const o=JSON.parse(localStorage.getItem('hub-ui')||'{}');for(const k of['home','money','who','plan'])if(typeof o[k]==='string')ui[k]=o[k]}catch{}
+const keep=()=>{try{localStorage.setItem('hub-ui',JSON.stringify({home:ui.home,money:ui.money,who:ui.who,plan:ui.plan}))}catch{}};
 const by=(c,id)=>S[c].find(x=>x.id===id);
 const mine=x=>ui.who==='all'||x.who===ui.who||x.who==='both'||!x.who;
 /* ---------- saving: one write at a time per document ---------- */
@@ -61,7 +61,7 @@ const who={k:'who',l:'Who',t:'who'};
 const AREAS=['Us','Health','Money','Home','Work','Travel','Learning','Family','Faith','Other'];
 const MONTHS=[...Array(12)].map((_,i)=>F(`2027-${p2(i+1)}-01`,{month:'long'}));
 const FORMS={
-events:{n:'plan',f:[{k:'title',l:'What is it?',req:1},{two:[{k:'date',l:'Date',t:'date',hint:'Leave empty for someday'},{k:'end',l:'Last day',t:'date',hint:'Only if it runs over days'}]},{two:[{k:'time',l:'Time',t:'time'},{k:'type',l:'Type',o:['Plan','Date night','Trip','Birthday','Anniversary','Appointment','Family','Work']}]},{k:'rep',l:'Repeats',o:[['','Does not repeat'],['week','Every week'],['month','Every month'],['year','Every year']]},who,{k:'note',l:'Notes',t:'area'}],
+events:{n:'plan',f:[{k:'title',l:'What is it?',req:1},{two:[{k:'date',l:'Date',t:'date',hint:'Leave empty for someday'},{k:'end',l:'Last day',t:'date',hint:'Only if it runs over days'}]},{two:[{k:'time',l:'Starts at',t:'time'},{k:'till',l:'Ends at',t:'time'}]},{k:'type',l:'Type',o:['Plan','Date night','Trip','Birthday','Anniversary','Appointment','Family','Work']},{k:'rep',l:'Repeats',o:[['','Does not repeat'],['week','Every week'],['month','Every month'],['year','Every year']]},who,{k:'note',l:'Notes',t:'area'}],
  v:d=>d.end&&!d.date?'Add a start date first.':d.end&&d.end<d.date?'The last day is before the first day.':d.rep&&!d.date?'A repeating plan needs a date.':''},
 goals:{n:'goal',f:[{k:'title',l:'What do you want to achieve?',req:1},{two:[{k:'area',l:'Area',o:AREAS},{k:'due',l:'Finish by',t:'date'}]},who,{k:'why',l:'Why it matters',t:'area'},{two:[{k:'target',l:'Target number',t:'num',hint:'Such as 12 or 50 000'},{k:'unit',l:'Counted in',hint:'Such as books, kg or rand'}]},{two:[{k:'start',l:'Starting at',t:'num'},{k:'now',l:'Now at',t:'num'}]},{k:'steps',l:'Or list the steps, one per line',t:'steps'}]},
 tasks:{n:'to-do',f:[{k:'title',l:'What needs doing?',req:1},{two:[{k:'due',l:'Due',t:'date'},{k:'rep',l:'Repeats',o:[['','Does not repeat'],...Object.entries(REP)]}]},who,{k:'note',l:'Notes',t:'area'}]},
@@ -96,6 +96,7 @@ async function saveForm(){const{c,id,isNew}=form,F0=FORMS[c],raw=formVals(),d={}
   if(x.t==='steps'){const old=by(c,id)?.steps||[];v=v.split('\n').map(s=>s.trim()).filter(Boolean).map(t=>({t,d:!!old.find(o=>o.t===t)?.d}))}
   d[x.k]=v}
  const m=F0.v?.(d);if(m)return bad(m,'');
+ if(c==='events'&&d.till&&!d.time)return bad('Add when it starts too.','time');
  const old=by(c,id);
  if(c==='cats'){d.day=+d.day;if(!old)d.o=Date.now()}
  if(c==='pots'){d.s=+d.s||0;d.gr=+d.gr||0;d.lim=+d.lim||0;if(!old)d.o=Date.now()}
@@ -106,7 +107,7 @@ async function saveForm(){const{c,id,isNew}=form,F0=FORMS[c],raw=formVals(),d={}
  if(c==='shop'&&!old)d.done=false;
  const b=$('button[type=submit]',dlg);b.disabled=true;
  try{if(!old){const nid=id||newId(c);await write(`${c}/${nid}`,'set',d)}else{const ch=Object.fromEntries(Object.entries(d).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(old[k])));if(Object.keys(ch).length)await write(`${c}/${id}`,'update',ch)}
-  closeDlg();if(c==='tx'){ui.M=mi(d.date);if(d.desc)learn({[lkey(d.desc)]:d.r}).catch(()=>{})}if(c==='events'&&d.date)ui.calM=d.date.slice(0,7);draw();toast('Saved.')}
+  closeDlg();if(c==='tx'){ui.M=mi(d.date);if(d.desc)learn({[lkey(d.desc)]:d.r}).catch(()=>{})}if(c==='events'&&d.date){ui.calM=d.date.slice(0,7);ui.day=d.date}draw();toast('Saved.')}
  catch(e){b.disabled=false;console.error(e);bad('That did not save. Your entry is still here, so try again.','')}}
 /* ---------- quick add: expense, till slip, shopping and to-do on one screen. Also opened by the links in ROUTES ---------- */
 const ROUTES={'add-expense':'tx','add-shopping':'shop','add-todo':'tasks','add-slip':'slip'},QN={tx:'Expense',slip:'Slip',shop:'Shopping',tasks:'To-do'};
@@ -149,7 +150,7 @@ const tabs=(k,o)=>`<div class="tabs">${o.map(([a,b])=>`<button data-a="tab" data
 const filt=()=>`<div class="chips">${[['all','Everyone'],['m1',PPL.m1],['m2',PPL.m2]].map(([a,b])=>`<button data-a="tab" data-x="who" data-y="${a}" aria-pressed="${ui.who===a}">${b}</button>`).join('')}</div>`;
 const pct=n=>Math.round(n*1000)/10+'%';
 const dateBox=s=>`<span class="date">${+s.slice(8)}<small>${F(s,{month:'short'})}</small></span>`;
-const evRow=o=>`<div class="row">${dateBox(o.s)}${ed('events',o.e,`<span>${h(o.e.title)}</span><small>${[F(o.s,{weekday:'long'}),o.e.time,o.f>o.s?'to '+dShort(o.f):'',o.e.type!=='Plan'?o.e.type:''].filter(Boolean).map(h).join(', ')}</small>`)}${W(o.e.who)}</div>`;
+const evRow=o=>`<div class="row">${dateBox(o.s)}${ed('events',o.e,`<span>${h(o.e.title)}</span><small>${[F(o.s,{weekday:'long'}),o.e.time&&o.e.till&&o.f===o.s?o.e.time+' to '+o.e.till:o.e.time,o.f>o.s?'to '+dShort(o.f):'',o.e.type!=='Plan'?o.e.type:''].filter(Boolean).map(h).join(', ')}</small>`)}${W(o.e.who)}</div>`;
 const taskRow=t=>`<div class="row${t.done?' off':''}">${ck(t.done,'task',t.id,'Done: '+t.title)}${ed('tasks',t,`<span>${h(t.title)}</span><small class="${!t.done&&t.due&&t.due<today()?'late':''}">${[t.done?'Done':t.due?rel(t.due):'No date',t.rep&&REP[t.rep]?.toLowerCase()].filter(Boolean).join(', ')}</small>`)}${W(t.who)}</div>`;
 const openTasks=()=>S.tasks.filter(t=>!t.done&&mine(t)).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||a.title.localeCompare(b.title));
 /* ---------- pictures: flat travel-poster drawings, light from the upper right ---------- */
@@ -341,13 +342,14 @@ V.today=()=>{const t=today(),yr=2027,n=diff(t,'2027-01-01'),marks={};
  <section id="t-goals"><h2>Goals <button data-a="go" data-x="goals">See all</button></h2>${gs.length?`<div class="rings">${gs.map(g=>`<button class="${PPL[g.who]?g.who:'both'}" data-a="edit" data-x="goals" data-y="${h(g.id)}"><span class="ring" style="--p:${pct(goalPct(g))}">${Math.round(goalPct(g)*100)}%</span>${h(g.title)}</button>`).join('')}</div>`:`<div class="empty"><p>No open goals yet.</p>${add('goals','Set a goal')}</div>`}</section>
  <section id="t-money"><h2>Money in ${MONTHS[M]} <button data-a="new" data-x="tx">Add entry</button></h2>${B?`<div class="bud"><span>Spent ${R(T.out)}<span>${T.out>B?R(T.out-B)+' over':R(B-T.out)+' left'}</span></span><div class="bar${T.out>B?' over':''}"><i style="width:${pct(Math.min(1,Math.max(0,T.out/B)))}"></i></div></div>`:`<div class="row"><span class="b"><span>Spent so far</span></span><span class="amt">${R(T.out)}</span></div>`}${T.none?`<div class="row"><span class="b"><span>${R(T.none)} has no category yet</span></span><button class="btn q" data-a="uncat">Sort</button></div>`:''}${due.map(billRow).join('')}${pots().slice(0,3).map(g=>`<div class="bud"><span>${h(g.name)}<span>${f0(bal(g))} of ${f0(g.t)}</span></span>${mbar(bal(g),g.t,'var(--save)')}</div>`).join('')}</section>
  </div></div>`};
-V.plans=()=>{const ym=ui.calM,a=mon(ym+'-01'),lastD=addD(addM(ym+'-01',1),-1),z=addD(mon(lastD),6),os=occ(a,z).filter(o=>mine(o.e)),m={},t=today();
+const planTabs=()=>tabs('plan',[['month','Month'],['week','Week'],['day','Day']]);
+V.plans=()=>{if(ui.plan!=='month')return planDays();const ym=ui.calM,a=mon(ym+'-01'),lastD=addD(addM(ym+'-01',1),-1),z=addD(mon(lastD),6),os=occ(a,z).filter(o=>mine(o.e)),m={},t=today();
  for(const o of os)for(let s=o.s<a?a:o.s;s<=o.f&&s<=z;s=addD(s,1))(m[s]??=[]).push(o.e);
- let c='';for(let s=a;s<=z;s=addD(s,1)){const l=m[s]||[],hn=hol(s);c+=`<div class="cell${s.slice(0,7)!==ym?' out':''}${s===t?' now':''}${hn?' hol':''}"><button data-a="new" data-x="events" data-p="${h(JSON.stringify({date:s}))}" aria-label="Add a plan on ${F(s,{day:'numeric',month:'long'})}${hn?', '+h(hn):''}">${+s.slice(8)}</button>${hn?`<span class="hn">${h(hn)}</span>`:''}${l.slice(0,3).map(e=>`<button class="ev ${PPL[e.who]?e.who:'both'}" data-a="edit" data-x="events" data-y="${h(e.id)}" aria-label="${h(e.title)}">${h(e.title)}</button>`).join('')}${l.length>3?`<span class="hn">${l.length-3} more</span>`:''}</div>`}
+ let c='';for(let s=a;s<=z;s=addD(s,1)){const l=m[s]||[],hn=hol(s);c+=`<div class="cell${s.slice(0,7)!==ym?' out':''}${s===t?' now':''}${hn?' hol':''}"><button data-a="openday" data-x="${s}" aria-label="Open ${F(s,{day:'numeric',month:'long'})}${hn?', '+h(hn):''}">${+s.slice(8)}</button>${hn?`<span class="hn">${h(hn)}</span>`:''}${l.slice(0,3).map(e=>`<button class="ev ${PPL[e.who]?e.who:'both'}" data-a="edit" data-x="events" data-y="${h(e.id)}" aria-label="${h(e.title)}">${h(e.title)}</button>`).join('')}${l.length>3?`<span class="hn">${l.length-3} more</span>`:''}</div>`}
  const list=os.filter(o=>o.f>=ym+'-01'&&o.s<=lastD),hs=Object.entries(HC[ym.slice(0,4)]||{}).filter(([s])=>s.startsWith(ym)).sort(),some=S.events.filter(e=>!e.date&&mine(e));
- return band('plans','Plans','Trips, dates and all the days worth looking forward to.',add('events','Add plan'))+`<div class="wrap"><div class="head">${pager('cal',mName(ym),'month')}${filt()}</div>
+ return band('plans','Plans','Trips, dates and all the days worth looking forward to.',add('events','Add plan'))+`<div class="wrap">${planTabs()}<div class="head">${pager('cal',mName(ym),'month')}${filt()}</div>
  <div class="cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<span class="d">${d}</span>`).join('')}${c}</div>
- <div class="cols" style="margin-top:20px"><section><h2>In ${F(ym+'-01',{month:'long'})}</h2>${hs.map(([s,x])=>`<div class="row">${dateBox(s)}<span class="b"><span>${h(x)}</span><small>${F(s,{weekday:'long'})}, public holiday</small></span></div>`).join('')}${list.map(evRow).join('')||(hs.length?'':`<div class="empty"><p>Nothing planned this month. Tap a day to add something.</p></div>`)}</section>
+ <div class="cols" style="margin-top:20px"><section><h2>In ${F(ym+'-01',{month:'long'})}</h2>${hs.map(([s,x])=>`<div class="row">${dateBox(s)}<span class="b"><span>${h(x)}</span><small>${F(s,{weekday:'long'})}, public holiday</small></span></div>`).join('')}${list.map(evRow).join('')||(hs.length?'':`<div class="empty"><p>Nothing planned this month. Tap a day to open it.</p></div>`)}</section>
  <section><h2>Someday <button data-a="new" data-x="events">Add idea</button></h2>${some.map(e=>`<div class="row">${ed('events',e,`<span>${h(e.title)}</span><small>${h(e.note||'Give it a date when you are ready')}</small>`)}${W(e.who)}</div>`).join('')||`<div class="empty"><p>Keep the things you want to do in 2027 here until they have a date.</p>${ideas('events',[{title:'Weekend away',type:'Trip'},{title:'Big holiday',type:'Trip'},{title:'Weekly date night',type:'Date night',rep:'week',date:addD(mon(today()>'2027-01-01'?today():'2027-01-04'),4)},{title:'Visit family',type:'Family'}])}</div>`}</section></div></div>`};
 V.goals=()=>{const g=S.goals.filter(mine).sort((a,b)=>(!!a.done-!!b.done)||(a.due||'9').localeCompare(b.due||'9')),cur=today().slice(0,7)<'2027-01'?'2027-01':today().slice(0,7);
  const card=g=>{const p=goalPct(g),pc=pace(g),n=g.target!==''&&g.target!=null,st=g.steps||[];return`<article class="goal ${PPL[g.who]?g.who:'both'}" id="g-${h(g.id)}"><div class="g"><button class="b" data-a="edit" data-x="goals" data-y="${h(g.id)}"><h3>${h(g.title)}</h3></button><strong>${Math.round(p*100)}%</strong></div>
@@ -397,7 +399,7 @@ const A={
  edit(x,y){openForm(x,y)},
  del(x,y){closeDlg();remove(x,y)},
  go(x,y){go(x,y)},
- month(x){ui.calM=x;go('plans')},
+ month(x){ui.calM=x;ui.plan='month';go('plans')},
  tab(x,y){ui[x]=y;keep();draw()},
  cal(x){ui.calM=addM(ui.calM+'-01',+x).slice(0,7);draw()},mon(x){ui.M=Math.min(11,Math.max(0,ui.M+ +x));draw()},openm(x){ui.M=+x;ui.money='month';keep();draw();scrollTo(0,0)},week(x){ui.wk=addD(ui.wk,7*x);draw()},
  task(x){const t=by('tasks',x);if(!t)return;const undo=o=>()=>quiet('tasks/'+x,'update',o);if(t.rep&&!t.done){const due=nextDue(t);write('tasks/'+x,'update',{due,last:today()}).then(()=>toast(`Done. Next one: ${dShort(due)}.`,undo({due:t.due,last:t.last||''})),fail)}else{const done=!t.done;write('tasks/'+x,'update',{done,doneAt:done?today():''}).then(()=>done&&toast('Done.',undo({done:false,doneAt:''})),fail)}},
@@ -562,6 +564,35 @@ Object.assign(A,{
  recshop(x,day){const r=by('recipes',x),s=+r.serves||1,dv=day?2:s;shopSheet('Shopping for '+h(r.title),n=>addUp([{x:r,f:n/s}]),day?`r:${x}:${day}`:`r:${x}`,{l:'How much?',o:PORT.some(([a])=>a===dv)?PORT:[...PORT,[dv,dv+' portions']]},dv)},
  dayshop(k){shopSheet(`${h(PPL[k])}’s daily meals`,n=>addUp(daily(k).map(x=>({x,f:n/(+x.serves||1)}))),'day:'+k,{l:'For how long?',o:[[3,'3 days'],[7,'1 week'],[14,'2 weeks'],[30,'30 days']]},7)}});
 {const ed0=A.edit;A.edit=(x,y,p)=>x==='recipes'?showRec(y):ed0(x,y,p)}
+/* ---------- plans by the week and by the day ----------
+   events may have till (HH:MM, when a one-day plan ends). A plan with a start and no end is drawn an hour long.
+   A plan over several days is at its time on the first day and "all day" after that. */
+const HR=54,mins=t=>+t.slice(0,2)*60+ +t.slice(3,5),span=o=>o.e.time+(o.e.till&&o.f===o.s?' to '+o.e.till:'');
+/** What is on one day: a = all day, t = at a time, k = to-dos due, dinner, holiday. */
+const dayOf=s=>{const os=occ(s,s).filter(o=>mine(o.e)),t=o=>o.e.time&&o.s===s;return{a:os.filter(o=>!t(o)),t:os.filter(t),k:S.tasks.filter(x=>x.due===s&&!x.done&&mine(x)),m:by('meals',s),h:hol(s)}};
+const runs=(o,s)=>o.f>o.s?(s<o.f?'Until '+dShort(o.f):'Last day'):'All day';
+const planDays=()=>{const t=today();if(ui.day.slice(0,7)!==ui.calM)ui.day=t.slice(0,7)===ui.calM?t:ui.calM+'-01';const wk=ui.plan==='week',a=mon(ui.day),z=addD(a,6),here=wk?a<=t&&t<=z:ui.day===t;
+ const lbl=wk?`${F(a,{day:'numeric',...(a.slice(0,7)!==z.slice(0,7)&&{month:'short'})})} to ${F(z,{day:'numeric',month:a.slice(0,7)!==z.slice(0,7)?'short':'long'})}`:F(ui.day,{weekday:'short',day:'numeric',month:'long'});
+ return band('plans','Plans','Trips, dates and all the days worth looking forward to.',add('events','Add plan',{date:wk?(here?t:a):ui.day}))+`<div class="wrap">${planTabs()}<div class="head">${pager('step',lbl,wk?'week':'day')}${here?'':`<button class="btn q" data-a="openday" data-x="${t}" data-y="${ui.plan}">Today</button>`}${filt()}</div>${wk?weekOf(a,t):dayView(ui.day,t)}</div>`};
+const weekOf=(a,t)=>`<div class="wk" data-swipe="1">${[0,1,2,3,4,5,6].map(i=>{const s=addD(a,i),d=dayOf(s),none=!d.a.length&&!d.t.length&&!d.k.length&&!d.m?.text;
+ return`<section class="${s===t?'now':''}"><h2><button data-a="openday" data-x="${s}" aria-label="Open ${F(s,{weekday:'long',day:'numeric',month:'long'})}"><span>${F(s,{weekday:'short'})}</span><b>${+s.slice(8)}</b></button></h2>${d.h?`<p class="wt">${h(d.h)}</p>`:''}${d.a.map(o=>wItem(o,runs(o,s))).join('')}${d.t.map(o=>wItem(o,span(o))).join('')}${d.k.length?`<p class="wt"><button data-a="openday" data-x="${s}">${d.k.length===1?'To do: '+h(d.k[0].title):d.k.length+' to-dos'}</button></p>`:''}${d.m?.text?`<p class="wt">Dinner: ${h(d.m.text)}</p>`:''}${none?'<p class="wt">Nothing planned</p>':''}</section>`}).join('')}</div>`;
+const wItem=(o,w)=>`<button class="wi ${PPL[o.e.who]?o.e.who:'both'}" data-a="edit" data-x="events" data-y="${h(o.e.id)}"><b>${h(w)}</b><span>${h(o.e.title)}</span></button>`;
+/** Plans that overlap stand next to each other. */
+function lanes(l){const out=[];let g=[],end=-1;const close=()=>{const n=Math.max(0,...g.map(x=>x.c))+1;g.forEach(x=>x.n=n);out.push(...g);g=[]};
+ for(const o of l){const a=mins(o.e.time);let b=o.e.till&&o.f===o.s?mins(o.e.till):a+60;if(b<=a)b=1440;b=Math.min(1440,b);const x={o,a,b,v:Math.max(b,a+40)};if(a>=end)close();let c=0;while(g.some(y=>y.c===c&&y.v>a))c++;x.c=c;g.push(x);end=Math.max(g.length>1?end:-1,x.v)}close();return out}
+function dayView(s,t){const d=dayOf(s),l=lanes(d.t),a=Math.min(7,...l.map(x=>Math.floor(x.a/60))),z=Math.max(21,...l.map(x=>Math.ceil(x.v/60))),y=m=>(m-a*60)/60*HR,now=new Date,nm=now.getHours()*60+now.getMinutes();
+ const hrs=[];for(let i=a;i<z;i++){const c=p2(i)+':00';hrs.push(`<button class="hr" style="top:${(i-a)*HR}px" data-a="new" data-x="events" data-p="${h(JSON.stringify({date:s,time:c}))}" aria-label="Add a plan at ${c}"><span aria-hidden="true">${c}</span></button>`)}
+ const ev=l.map(x=>`<button class="de ${PPL[x.o.e.who]?x.o.e.who:'both'}" style="top:${y(x.a)+1}px;height:${Math.max(36,y(x.b)-y(x.a)-2)}px;left:${x.c/x.n*100}%;width:calc(${100/x.n}% - 4px)" data-a="edit" data-x="events" data-y="${h(x.o.e.id)}"><b>${h(x.o.e.title)}</b><small>${h([span(x.o),x.o.f>x.o.s?'to '+dShort(x.o.f):'',x.o.e.who!=='both'?PPL[x.o.e.who]:''].filter(Boolean).join(', '))}</small></button>`).join('');
+ const side=(d.h?`<div class="row"><span class="b"><span>${h(d.h)}</span><small>Public holiday</small></span></div>`:'')+d.a.map(o=>`<div class="row">${ed('events',o.e,`<span>${h(o.e.title)}</span><small>${h([runs(o,s),o.e.type!=='Plan'?o.e.type:''].filter(Boolean).join(', '))}</small>`)}${W(o.e.who)}</div>`).join('');
+ return`<div class="cols" data-swipe="1"><div>${side?`<section style="margin-bottom:20px"><h2>All day</h2>${side}</section>`:''}<section><h2>By the hour</h2>${d.t.length?'':'<p class="mut" style="margin-bottom:18px">Nothing at a set time. Tap an hour to add a plan.</p>'}<div class="dg" style="height:${(z-a)*HR}px;margin-top:12px">${hrs.join('')}${ev}${s===t&&nm>=a*60&&nm<z*60?`<i class="nowl" style="top:${y(nm)}px"></i>`:''}</div></section></div>
+ <div><section style="margin-bottom:20px"><h2>To do <button data-a="new" data-x="tasks" data-p="${h(JSON.stringify({due:s}))}">Add to-do</button></h2>${d.k.map(taskRow).join('')||'<p class="mut">No to-dos for this day.</p>'}</section><section><h2>Dinner <button data-a="go" data-x="home" data-y="meals">Plan dinners</button></h2><p class="${d.m?.text?'':'mut'}">${d.m?.text?h(d.m.text):'Not planned.'}</p>${d.m?.r&&by('recipes',d.m.r)?`<button class="lnk" data-a="rec" data-x="${h(d.m.r)}">Recipe</button>`:''}</section></div></div>`}
+Object.assign(A,{
+ step(x){ui.day=addD(ui.day,+x*(ui.plan==='week'?7:1));ui.calM=ui.day.slice(0,7);draw()},
+ openday(x,y){ui.day=x;ui.calM=x.slice(0,7);ui.plan=y||'day';keep();draw();if(!y)scrollTo(0,0)}});
+/* A swipe moves to the next or previous day or week. */
+{let x0=null,y0=0;document.addEventListener('touchstart',e=>{const t=e.touches[0];x0=e.touches.length===1&&ui.view==='plans'&&!dlg.open&&e.target.closest?.('[data-swipe]')&&t.clientX>24&&t.clientX<innerWidth-24?t.clientX:null;y0=t.clientY},{passive:true});
+document.addEventListener('touchend',e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))A.step(dx<0?1:-1)},{passive:true})}
+setInterval(()=>{if(live&&!document.hidden&&!dlg.open&&ui.view==='plans'&&ui.plan==='day'&&ui.day===today())draw()},60000);
 /* ---------- this phone: key, person, sharing state ---------- */
 const WHY={key:'GitHub did not accept that key. It may have expired, or part of it is missing.',access:'That key cannot reach the hub’s data. Check that it was made for the right repository, with Contents set to Read and write.',damaged:'The shared file cannot be read, so nothing in it was changed. Your changes are safe on this phone.',offline:'No connection to GitHub right now.',busy:'GitHub asked us to wait a little. It will try again by itself.'};
 const sayState=()=>{const n=HUB.info.waiting,s=HUB.state();return!HUB.info.localOk?'This phone is not letting the hub save. Free up some space.':s==='key'||s==='access'||s==='damaged'?'Saved on this phone. '+WHY[s]:n?`Saved on this phone. ${n} ${n===1?'change':'changes'} waiting to be shared.`:s==='ok'?'Everything is saved and shared.':s==='wait'?'Checking for changes.':'Saved on this phone. It will share when there is signal.'};
